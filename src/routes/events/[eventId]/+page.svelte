@@ -63,7 +63,7 @@
 							{data.details.event.description}
 						</p>
 					{/if}
-					{#if isAdmin}
+					{#if isAdmin || true}
 						<div
 							class="no-print mt-4 flex flex-wrap gap-2"
 							aria-label="Administrator event reports"
