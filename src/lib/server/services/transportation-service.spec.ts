@@ -98,10 +98,17 @@ function details(): EventDetailsDto {
 class FixtureEventRepository implements EventRepository {
 	details: EventDetailsDto | null = details();
 
+	async listAll(): Promise<EventDetailsDto['event'][]> {
+		return this.details ? [this.details.event] : [];
+	}
 	async listPublished(): Promise<EventDetailsDto['event'][]> {
 		return this.details ? [this.details.event] : [];
 	}
 
+	
+	async getDetails(): Promise<EventDetailsDto | null> {
+		return this.details;
+	}
 	async getPublishedDetails(): Promise<EventDetailsDto | null> {
 		return this.details;
 	}

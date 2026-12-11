@@ -17,7 +17,14 @@
 
 <article class="legacy-panel flex h-full flex-col">
 	<div class="legacy-panel-heading flex items-center justify-between gap-3">
-		<h2 class="font-semibold">{event.name}</h2>
+		<h2 class="font-semibold">
+			{event.name}
+			{#if event.status === 'draft'}
+				<small class="pl-1.5">DRAFT</small>
+			{:else if event.status === 'archived'}
+				<small class="pl-1.5">ARCHIVED</small>
+			{/if}
+		</h2>
 		{#if isAdmin}
 			<a
 				class="text-sm font-semibold text-white underline-offset-2 hover:underline"

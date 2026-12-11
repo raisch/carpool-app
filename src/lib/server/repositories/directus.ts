@@ -286,12 +286,60 @@ async function loadAdminTrip(client: DirectusClient, trip: TripDto): Promise<Adm
 export class DirectusEventRepository implements EventRepository {
 	constructor(private readonly client: DirectusClient) {}
 
+	async listAll(): Promise<EventSummaryDto[]> {
+		const records = await this.client.readItems(CARPOOL_COLLECTIONS.events, {
+			sort: ['start_date', 'name']
+		});
+		return records.map(toEvent);
+	}
 	async listPublished(): Promise<EventSummaryDto[]> {
 		const records = await this.client.readItems(CARPOOL_COLLECTIONS.events, {
 			filters: [equal('status', 'published')],
 			sort: ['start_date', 'name']
 		});
 		return records.map(toEvent);
+	}
+
+	async getDetails(
+		eventId: string,
+		currentUser: CurrentUser | null
+	): Promise<EventDetailsDto | null> {
+		const eventRecords = await this.client.readItems(CARPOOL_COLLECTIONS.events, {
+			limit: 1
+		});
+		if (!eventRecords[0]) return null;
+
+		const event = toEvent(eventRecords[0]);
+		const [outboundTrip, returnTrip] = await Promise.all([
+			loadPublishedTrip(this.client, CARPOOL_COLLECTIONS.outboundTrips, 'outbound', event.id),
+			loadPublishedTrip(this.client, CARPOOL_COLLECTIONS.returnTrips, 'return', event.id)
+		]);
+		const [outboundRides, returnRides] = await Promise.all([
+			outboundTrip ? loadTripRides(this.client, outboundTrip.id) : Promise.resolve([]),
+			returnTrip ? loadTripRides(this.client, returnTrip.id) : Promise.resolve([])
+		]);
+		const decisions = currentUser
+			? await this.client.readItems(CARPOOL_COLLECTIONS.transportationDecisions, {
+					filters: [equal('event_id', event.id), equal('user_id', currentUser.id)]
+				})
+			: [];
+		const parsedDecisions = decisions.map(toDecision);
+
+		return {
+			event,
+			outbound: {
+				trip: outboundTrip,
+				rides: outboundRides.map(toTripRide)
+			},
+			return: {
+				trip: returnTrip,
+				rides: returnRides.map(toTripRide)
+			},
+			currentTransportation: {
+				outbound: parsedDecisions.find((decision) => decision.direction === 'outbound') ?? null,
+				return: parsedDecisions.find((decision) => decision.direction === 'return') ?? null
+			}
+		};
 	}
 
 	async getPublishedDetails(

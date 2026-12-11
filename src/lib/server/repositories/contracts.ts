@@ -20,7 +20,13 @@ import type {
 import type { CurrentUser } from '../identity';
 
 export interface EventRepository {
+	listAll(): Promise<EventSummaryDto[]>;
 	listPublished(): Promise<EventSummaryDto[]>;
+	
+	getDetails(
+		eventId: string,
+		currentUser: CurrentUser | null
+	): Promise<EventDetailsDto | null>;
 	getPublishedDetails(
 		eventId: string,
 		currentUser: CurrentUser | null

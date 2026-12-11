@@ -5,8 +5,18 @@
 	import EventCard from '#lib/components/EventCard.svelte';
 	import IdentityNotice from '#lib/components/IdentityNotice.svelte';
 	import type { PageData } from './$types';
+	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
 
 	let { data }: { data: PageData } = $props();
+	const showHidden = $derived(page.url.searchParams.get('showHidden') === '1');
+	function toggleShowHidden() {
+		const url = new URL(page.url.toString());
+		url.searchParams.set('showHidden', showHidden ? '0' : '1');
+		goto(url);
+		console.log('showhidden toggled to ', !showHidden);
+	}
+	
 </script>
 
 <svelte:head>
@@ -50,6 +60,7 @@
 		{/if}
 
 		{#if data.identity.status === 'configured'}
+			{@const isAdmin = data.identity.currentUser.role === 'admin'}
 			<section class="mt-8" aria-labelledby="events-heading">
 				<div class="legacy-panel-heading">
 					<h2 id="events-heading" class="font-semibold">Upcoming carpool events</h2>
@@ -57,6 +68,12 @@
 						Published events with carpool planning available.
 					</p>
 				</div>
+				{#if isAdmin}
+					<label class="pt-2 flex items-center gap-2">
+						<input type="checkbox" checked={showHidden} onchange={toggleShowHidden} class="size-5 checked:accent-[#174a7c] checked:hover:accent-[#123b63]"/>
+						Show drafts and archives
+					</label>
+				{/if}
 
 				{#if data.status === 'error'}
 					<div class="mt-6"><ErrorState message={data.message} /></div>
@@ -70,7 +87,7 @@
 				{:else}
 					<div class="mt-4 grid gap-4 md:grid-cols-2">
 						{#each data.events as event (event.id)}
-							<EventCard {event} isAdmin={data.identity.currentUser.role === 'admin'} />
+							<EventCard {event} {isAdmin} />
 						{/each}
 					</div>
 				{/if}

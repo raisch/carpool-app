@@ -8,10 +8,12 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 		return { status: 'ready' as const, events: [], launchStatus };
 	}
 
+	let showHidden = url.searchParams.get('showHidden') === '1' && locals.identity.currentUser.role === 'admin';
+
 	try {
 		return {
 			status: 'ready' as const,
-			events: await createEventService().listActiveEvents(),
+			events: showHidden ? await createEventService().listAllEvents() : await createEventService().listActiveEvents(),
 			launchStatus
 		};
 	} catch (error) {

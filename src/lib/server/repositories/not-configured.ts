@@ -95,6 +95,9 @@ export class NotConfiguredEventRepository implements EventRepository {
 	async listPublished(): Promise<never> {
 		throw new BackendUnavailableError('Directus event repository is not configured yet.');
 	}
+	async listAll(): Promise<never> {
+		throw new BackendUnavailableError('Directus event repository is not configured yet.');
+	}
 
 	async getPublishedDetails(): Promise<never> {
 		throw new BackendUnavailableError('Directus event repository is not configured yet.');

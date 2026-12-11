@@ -300,7 +300,7 @@ long as the user-facing result is equivalent or better.
   snapshots, and release verification after the visual changes are complete.
 
 ## Other
-- [ ] Show "draft" and "archived" events
+- [x] Show "draft" and "archived" events
 - [ ] (optional) Spreadsheet export
 - [ ] View print list for non-admins
 - [ ] Print list for individual vehicle
