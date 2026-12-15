@@ -7,6 +7,7 @@ export class ExportService {
 	constructor(private readonly repository: AdminRepository) {}
 
 	async getEvent(currentUser: CurrentUser | null, eventId: string): Promise<AdminEventDto> {
+		if (!currentUser) throw new IdentityUnavailableError();
 		const event = await this.repository.getEvent(eventId);
 		if (!event) throw new ResourceNotFoundError('Event');
 		return event;

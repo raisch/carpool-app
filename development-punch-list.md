@@ -301,8 +301,8 @@ long as the user-facing result is equivalent or better.
 
 ## Other
 - [ ] Show "draft" and "archived" events
-- [ ] (optional) Spreadsheet export
-- [ ] View print list for non-admins
+- [x] (optional) Spreadsheet export
+- [x] View print list for non-admins
 - [ ] Print list for individual vehicle
 - [ ] (optional) Move riders to other vehicles
 
