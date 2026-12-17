@@ -3,9 +3,10 @@
 This document defines what must be implemented, decided, configured, and
 verified before the Carpool application can be released to production.
 
-The application and WordPress simulator are locally implemented, but the
-current authentication and session stores are in-memory. A local release-gate
-pass is not sufficient for production deployment.
+The application, local Dockerized WordPress integration site, and Node
+simulator are locally implemented, but the current authentication and
+provisioning stores are in-memory. A local release-gate pass is not sufficient
+for production deployment.
 
 Related documents:
 
@@ -20,12 +21,14 @@ The following are blockers and must be complete before enabling the WordPress
 Carpools menu item for production users:
 
 1. Implement a durable, shared provisioning store.
-2. Implement a durable, shared Carpool session store.
+2. Implement singleton Carpool session handling with documented restart
+   invalidation.
 3. Finalize and implement CSRF protection for state-changing requests.
 4. Approve production URLs, keys, identity claims, timeouts, and privacy
    behavior.
 5. Deploy and configure the real WordPress plugin over HTTPS.
-6. Complete staging end-to-end testing with production-like infrastructure.
+6. Complete local Dockerized WordPress integration testing and staging
+   end-to-end testing with production-like Carpool infrastructure.
 7. Complete operational readiness, monitoring, rollback, and support
    procedures.
 
@@ -48,7 +51,7 @@ The following capabilities are implemented and tested locally:
 - RS256 JWT validation, claim validation, replay checks, and rate limiting;
 - short-lived, single-use launch codes;
 - Carpool session idle and absolute timeout behavior;
-- local WordPress plugin and Node simulator;
+- local Dockerized WordPress site, WordPress plugin, and Node simulator;
 - local browser, unit, Directus, plugin, and integration verification.
 
 These local implementations must be retained as test coverage when production
@@ -105,9 +108,10 @@ The provisioning endpoint must not issue a launch code unless the identity
 upsert and credential reservation succeed according to the approved transaction
 boundary.
 
-### 4.2 Carpool session store
+### 4.2 Singleton Carpool session handling
 
-Implement a durable/shared session store supporting:
+Carpool runs as one active application instance. Implement session handling
+that supports:
 
 - opaque random session tokens;
 - SHA-256 or stronger one-way token storage;
@@ -116,9 +120,15 @@ Implement a durable/shared session store supporting:
 - explicit revocation on logout;
 - invalidation by user ID on deactivation;
 - role/status refresh or safe session invalidation after admin changes;
-- concurrent access from multiple application instances;
+- concurrent access during the lifetime of the singleton instance;
 - cleanup of expired records;
-- operational metrics and failure handling.
+- operational metrics and failure handling where a persistent session store is
+  used;
+- explicit invalidation of all active sessions when the application restarts
+  or is redeployed.
+
+Session state does not need to be shared between application instances. A
+restart or redeploy may require users to launch Carpool again.
 
 The browser cookie must contain only the opaque session token. It must not
 contain a JWT, Directus token, role authority, or profile data.
@@ -128,7 +138,6 @@ contain a JWT, Directus token, role authority, or profile data.
 Production configuration must reject:
 
 - in-memory provisioning stores;
-- in-memory sessions;
 - insecure cookies;
 - missing key configuration;
 - simulator integration settings;
@@ -213,14 +222,16 @@ workflow; otherwise do not retain it.
   procedures.
 - Use a restricted Directus token only on the server.
 - Keep WordPress and Carpool clocks synchronized.
-- Define application instance count and session-store topology.
+- Run one active Carpool application instance and document restart behavior.
 - Configure health/readiness checks for Carpool, Directus, PostgreSQL, and the
-  external provisioning/session stores.
+  external provisioning store.
 - Configure alerting for provisioning failures, replay attempts, launch-code
   latency, session-store failures, Directus failures, and authorization errors.
 - Protect secrets with the deployment secret manager.
 - Separate development, staging, and production keys, URLs, audiences, and
   key IDs.
+- A singleton Carpool deployment with restart invalidation explicitly enabled
+  and documented.
 - Define rollback and key-compromise procedures before enabling the integration.
 
 ## 7. WordPress deployment requirements
@@ -331,36 +342,39 @@ Tasks:
 - enforce atomic single-use launch-code consumption;
 - add expiration cleanup and metrics;
 - handle store outages without issuing credentials;
-- add multi-instance and restart tests;
+- add concurrent-request, restart, and adapter failure tests;
 - remove the production fail-closed limitation only after the adapter is
   verified.
 
 Exit criteria:
 
-- two application instances share replay and launch-code state;
-- a restart does not permit replay or destroy valid state unexpectedly;
+- replay and launch-code state remains valid across application restarts;
+- a restart does not permit replay or destroy valid provisioning state
+  unexpectedly;
 - concurrent provisioning cannot issue conflicting reusable credentials;
 - production configuration accepts only the durable adapter.
 
-### Milestone 3: Implement durable Carpool sessions
+### Milestone 3: Implement singleton Carpool session handling
 
 Tasks:
 
-- implement the durable/shared `SessionStore`;
-- preserve opaque-token hashing;
+- implement singleton session handling;
+- preserve opaque-token hashing when session records are persisted;
 - preserve idle and absolute expiration;
 - support logout, user deactivation, and role/status invalidation;
-- add cleanup and store-health metrics;
-- test simultaneous requests and multiple application instances;
+- add cleanup and store-health metrics where applicable;
+- test concurrent requests within the singleton;
+- document and test restart invalidation of active sessions;
 - verify secure cookie behavior behind the production proxy.
 
 Exit criteria:
 
-- sessions survive an application restart according to policy;
-- sessions are available consistently across instances;
+- sessions remain available during the lifetime of the singleton instance;
 - deactivation revokes sessions promptly;
 - expired and revoked sessions cannot access pages or APIs;
-- production no longer depends on `MemorySessionStore`.
+- an application restart invalidates active sessions and requires a new launch;
+- the browser cookie contains only the opaque session token and has the
+  approved security attributes.
 
 ### Milestone 4: Complete CSRF and browser security
 
@@ -383,26 +397,28 @@ Exit criteria:
 
 Tasks:
 
-- provision staging Carpool, Directus, PostgreSQL, and durable stores;
+- provision staging Carpool, Directus, PostgreSQL, and the durable provisioning
+  store;
 - configure staging secrets and separate RSA keys;
 - apply migrations and least-privilege Directus permissions;
-- deploy the built WordPress plugin to staging WordPress;
+- prepare the local Dockerized WordPress site and built WordPress plugin;
 - configure the existing Carpools menu item;
 - configure HTTPS, reverse proxy, health checks, backups, and monitoring;
 - confirm staging logs are redacted.
 
 Exit criteria:
 
-- a real staging WordPress user can complete the full launch flow;
-- staging has no simulator or local identity configuration enabled;
-- restart and multi-instance tests pass;
+- a real Dockerized WordPress user can complete the local integration flow;
+- the integration site uses test keys and has no production credentials;
+- singleton restart-invalidation tests pass;
 - backups and restores are demonstrated.
 
-### Milestone 6: Run staging end-to-end verification
+### Milestone 6: Run integration and staging end-to-end verification
 
 Tasks:
 
-- run `pnpm release:verify` against the approved staging configuration;
+- run `pnpm release:verify` against the local Dockerized WordPress integration
+  configuration and staging Carpool infrastructure;
 - test first launch, refresh, logout, and return-to-WordPress navigation;
 - test new identity provisioning and profile refresh;
 - test role preservation after profile refresh;
@@ -417,7 +433,8 @@ Tasks:
 
 Exit criteria:
 
-- every production acceptance scenario passes in staging;
+- every production acceptance scenario passes against the local Dockerized
+  WordPress integration site and staging Carpool infrastructure;
 - no high-severity security, authorization, privacy, or data-integrity issue
   remains;
 - the release report is archived with the deployment version.
@@ -427,7 +444,7 @@ Exit criteria:
 Tasks:
 
 - generate and install production keys;
-- deploy durable stores and production configuration;
+- deploy the durable provisioning store and production configuration;
 - deploy the WordPress plugin and configuration;
 - run a smoke test with a dedicated production test account;
 - enable the Carpools menu item for the intended audience;
@@ -450,9 +467,10 @@ Exit criteria:
 - [ ] Durable provisioning replay store implemented and tested.
 - [ ] Durable launch-code store implemented and tested.
 - [ ] Shared rate limiter implemented and tested.
-- [ ] Durable/shared Carpool session store implemented and tested.
+- [ ] Singleton Carpool session handling implemented and tested.
 - [ ] CSRF protection implemented and tested.
-- [ ] Production configuration rejects memory stores and local identity mode.
+- [ ] Production configuration rejects memory provisioning stores and local
+      identity mode.
 
 ### Identity and security
 
@@ -477,9 +495,9 @@ Exit criteria:
 
 ### Verification and operations
 
-- [ ] Staging end-to-end flow passes.
+- [ ] Local Dockerized WordPress integration and staging end-to-end flows pass.
 - [ ] `pnpm release:verify` passes against the release candidate.
-- [ ] Multi-instance and restart tests pass.
+- [ ] Singleton restart-invalidation tests pass.
 - [ ] Monitoring and alerting are active.
 - [ ] Support and rollback runbooks are available.
 - [ ] Dedicated production smoke-test account is ready.
