@@ -48,7 +48,7 @@ long as the user-facing result is equivalent or better.
   weight.
 - [ ] Include the team identity prominently enough that the app feels like a
   LigerBots application immediately on arrival.
-- ~~[ ] Keep external brand/social links only if they improve the standalone
+- ~~[x] Keep external brand/social links only if they improve the standalone
   app's presentation; do not make them a prerequisite for navigation.~~
 - [ ] Make the header responsive without shrinking the logo into an unusable
   mark.
